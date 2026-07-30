@@ -38,12 +38,14 @@ the reasoning; the siblings are mechanical repetition of a decision already made
 |---|---|---|
 | 0.1 | `create-next-app` (TS, App Router, src dir, Tailwind, import alias `@/*`) | R |
 | 0.2 | Deps: runtime `pg` + `zod`; dev `@types/pg`, `vitest`, `tsx`, `dotenv` | R |
-| 0.3 | `docker-compose.yml` — Postgres 16, named volume, port **5433:5432** | C |
+| 0.3 | `docker-compose.yml` — Postgres 16, named volume, port **5434:5432** | C |
 | 0.4 | `.env.example` (`DATABASE_URL`, `TEST_DATABASE_URL`), `.env.local` gitignored | C |
 | 0.5 | `scripts/migrate.ts` — the migration runner | R |
 | 0.6 | `db:reset` script (drop + recreate schema) | C |
 
-**Port 5433** — there is already a native Postgres 16 on this machine holding 5432.
+**Port 5434** — 5432 is held by a native Postgres 16 on this machine, and 5433 by an
+unrelated container. Everything reads the port from `DATABASE_URL`, so a reviewer on
+a clean machine can move it back to 5432 by editing one line.
 
 **Nothing beyond those six dependencies.** Every extra package is another question to
 answer in the interview, for no evaluation credit.

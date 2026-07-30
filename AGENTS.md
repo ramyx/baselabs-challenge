@@ -50,9 +50,11 @@ and do not impose a different style when writing a **C** task.
 ## Stack
 
 Next.js 16 (App Router) + React 19, `pg`, `zod`, Vitest, `tsx` for scripts, Tailwind
-for the minimal UI. Postgres 16 in Docker Compose on **port 5433** (a native Postgres
-already holds 5432 on this machine).
+for the minimal UI. Postgres 16 in Docker Compose on **host port 5434** — 5432 is
+taken by a native install and 5433 by an unrelated container on this machine.
 
 ## Status
 
-Block 0 (scaffolding) in progress — see `docs/PLAN.md` for the live checklist.
+Block 0 (scaffolding) done: `docker compose up -d`, `npm run migrate`, `npm run
+db:reset` all work against an empty database. Block 1 (schema) is next — see
+`docs/PLAN.md` for the checklist and the R/C split.

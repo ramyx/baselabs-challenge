@@ -1,0 +1,24 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: pas-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: pas
+      POSTGRES_PASSWORD: pas
+      POSTGRES_DB: pas
+    # 5434 on the host: a native Postgres 16 already holds 5432, and an mcp-postgres container holds 5433.
+    ports:
+      - "5434:5432"
+    volumes:
+      - pas-pgdata:/var/lib/postgresql/data
+      # Runs once, only when the volume is first created.
+      - ./docker/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pas -d pas"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  pas-pgdata:
