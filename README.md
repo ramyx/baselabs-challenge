@@ -366,13 +366,9 @@ solid solution.
 If the use cases grow and the number of users grows, there would be improvements to
 make: a more decoupled architecture, and performance work — optimisations and caching.
 
-Observability is the other one, and it is the gap I would close first. Everything in the
-on-call section above exists on paper only: today the service logs to stdout and
-measures nothing. It needs structured logs with a request id carried through the
-transaction, metrics for the golden signals — error rate by status, 409 rate, p99
-transaction duration, unbalanced-journal exceptions — and traces on the two POST paths,
-so that those numbers are measured rather than assumed. Without that, the two alerts I
-described cannot actually fire.
+Observability is the gap I would close first: the on-call section above is a plan, not
+an instrumented service. Structured logs and metrics for those golden signals, so the
+alerts I described can actually fire.
 
 But that is another story.
 
