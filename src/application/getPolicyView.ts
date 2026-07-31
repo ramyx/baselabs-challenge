@@ -35,32 +35,42 @@ export async function getPolicyView(policyId: string): Promise<Record<string, un
             throw new NotFoundError(`Policy ${policyId} does not exist`);
         }
 
-        const [endorsements, documents, payments, allocated, journal, ledgerBalance, events, rejections] =
-            await Promise.all([
-                listEndorsements(client, policyId),
-                listBillingDocuments(client, policyId),
-                listPayments(client, policyId),
-                allocatedCentsByDocument(client, policyId),
-                listJournal(client, policyId),
-                openBalanceCents(client, policyId),
-                listEvents(client, policyId),
-                listRejections(client, policyId),
-            ]);
+        // Sequential, not Promise.all: a single pg connection executes one query at
+        // a time regardless, and issuing them concurrently on the same client is
+        // deprecated. There is no parallelism to win inside one transaction.
+        const endorsements = await listEndorsements(client, policyId);
+        const documents = await listBillingDocuments(client, policyId);
+        const payments = await listPayments(client, policyId);
+        const allocated = await allocatedCentsByDocument(client, policyId);
+        const journal = await listJournal(client, policyId);
+        const ledgerBalance = await openBalanceCents(client, policyId);
+        const events = await listEvents(client, policyId);
+        const rejections = await listRejections(client, policyId);
 
-        const [endorsementReplays, paymentReplays] = await Promise.all([
-            findReplayCounts(client, 'endorsement', endorsements.map((e) => e.idempotencyKey)),
-            findReplayCounts(client, 'payment', payments.map((p) => p.idempotencyKey)),
-        ]);
+        const endorsementReplays = await findReplayCounts(
+            client, 'endorsement', endorsements.map((e) => e.idempotencyKey),
+        );
+        const paymentReplays = await findReplayCounts(
+            client, 'payment', payments.map((p) => p.idempotencyKey),
+        );
 
-        // Second, independent reading of the same number: what the documents say is
-        // still outstanding. Two sources that must agree, reported rather than
-        // reconciled silently.
+        // Second, independent reading of the same number, from the documents rather
+        // than the journal. A charge adds to what is owed, a credit memo subtracts,
+        // and money received beyond any document is credit on account — so the
+        // identity is: receivable = outstanding charges - unallocated payments.
+        // Two sources that must agree, reported rather than reconciled silently.
         const documentsOutstanding = documents.reduce((total, document) => {
-            if (document.docType === 'credit_memo') return total;
             const settled = allocated.get(document.billingDocumentId) ?? 0n;
             const outstanding = document.amountCents - settled;
-            return total + (outstanding > 0n ? outstanding : 0n);
+            if (outstanding <= 0n) return total;
+            return document.docType === 'credit_memo' ? total - outstanding : total + outstanding;
         }, 0n);
+
+        const unallocatedPayments =
+            payments.reduce((total, payment) => total + payment.amountCents, 0n) -
+            [...allocated.values()].reduce((total, amount) => total + amount, 0n);
+
+        const expectedFromDocuments = documentsOutstanding - unallocatedPayments;
 
         const history = verifyChain(events);
 
@@ -85,7 +95,7 @@ export async function getPolicyView(policyId: string): Promise<Record<string, un
         });
 
         const balanced = ledgerTransactions.every((transaction) => transaction.balanced);
-        const reconciled = ledgerBalance === documentsOutstanding;
+        const reconciled = ledgerBalance === expectedFromDocuments;
 
         return {
             policy_id: policy.policyId,
@@ -138,7 +148,9 @@ export async function getPolicyView(policyId: string): Promise<Record<string, un
             open_balance_cents: centsToJson(ledgerBalance),
             balance_reconciliation: {
                 from_ledger_cents: centsToJson(ledgerBalance),
-                from_billing_documents_cents: centsToJson(documentsOutstanding),
+                from_billing_documents_cents: centsToJson(expectedFromDocuments),
+                outstanding_charges_cents: centsToJson(documentsOutstanding),
+                unallocated_payments_cents: centsToJson(unallocatedPayments),
                 agrees: reconciled,
             },
 
