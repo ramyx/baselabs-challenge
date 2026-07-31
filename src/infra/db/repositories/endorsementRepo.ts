@@ -19,6 +19,7 @@ export type Endorsement = {
     newPremiumCents: bigint;
     deltaCents: bigint;
     reason: string | null;
+    idempotencyKey: string;
 };
 
 function toEndorsement(row: Record<string, unknown>): Endorsement {
@@ -30,6 +31,7 @@ function toEndorsement(row: Record<string, unknown>): Endorsement {
         newPremiumCents: parseCents(row.new_premium_cents, 'endorsements.new_premium_cents'),
         deltaCents: parseCents(row.delta_cents, 'endorsements.delta_cents'),
         reason: (row.reason as string | null) ?? null,
+        idempotencyKey: row.idempotency_key as string,
     };
 }
 
@@ -45,7 +47,7 @@ export async function insertEndorsement(
          )
          VALUES ($1, $2, $3, $4, $5, $6, $7)
          RETURNING endorsement_id, policy_id, effective_date::text AS effective_date,
-                   old_premium_cents, new_premium_cents, delta_cents, reason`,
+                   old_premium_cents, new_premium_cents, delta_cents, reason, idempotency_key`,
         [
             input.policyId,
             input.effectiveDate,
@@ -63,7 +65,7 @@ export async function insertEndorsement(
 export async function listEndorsements(client: PoolClient, policyId: string): Promise<Endorsement[]> {
     const { rows } = await client.query(
         `SELECT endorsement_id, policy_id, effective_date::text AS effective_date,
-                old_premium_cents, new_premium_cents, delta_cents, reason
+                old_premium_cents, new_premium_cents, delta_cents, reason, idempotency_key
          FROM endorsements
          WHERE policy_id = $1
          ORDER BY created_at, endorsement_id`,

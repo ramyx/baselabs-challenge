@@ -8,6 +8,7 @@ export type Payment = {
     amountCents: bigint;
     currency: string;
     receivedAt: string;
+    idempotencyKey: string;
 };
 
 export type PaymentAllocation = {
@@ -21,7 +22,8 @@ const SELECT_COLUMNS = `
     external_payment_id,
     amount_cents,
     currency,
-    received_at
+    received_at,
+    idempotency_key
 `;
 
 function toPayment(row: Record<string, unknown>): Payment {
@@ -32,6 +34,7 @@ function toPayment(row: Record<string, unknown>): Payment {
         amountCents: parseCents(row.amount_cents, 'payments.amount_cents'),
         currency: (row.currency as string).trim(),
         receivedAt: (row.received_at as Date).toISOString(),
+        idempotencyKey: row.idempotency_key as string,
     };
 }
 

@@ -1,5 +1,6 @@
 import { canonicalise } from '@/domain/hashChain';
 import { getPool } from '@/infra/db/pool';
+import type { PoolClient } from 'pg';
 
 export type RejectedEvent = {
     policyId: string | null;
@@ -29,8 +30,9 @@ export async function recordRejection(input: {
     );
 }
 
-export async function listRejections(policyId: string): Promise<RejectedEvent[]> {
-    const { rows } = await getPool().query(
+/** Reads take the caller's transaction: the policy view must be one snapshot. */
+export async function listRejections(client: PoolClient, policyId: string): Promise<RejectedEvent[]> {
+    const { rows } = await client.query(
         `SELECT policy_id, event_type, external_id, reason, payload, created_at
          FROM rejected_events
          WHERE policy_id = $1

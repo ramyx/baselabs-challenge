@@ -57,7 +57,33 @@ export async function claimKey(
     if (row.request_hash !== hash) return { status: 'conflict' };
     if (row.status !== 'completed') return { status: 'in_flight' };
 
+    // Counted inside the caller's transaction: a replay that rolls back is not a
+    // delivery that happened. This is what lets the policy view report which records
+    // were duplicate deliveries rather than guessing.
+    await client.query(
+        `UPDATE idempotency_keys SET replay_count = replay_count + 1
+         WHERE scope = $1 AND idempotency_key = $2`,
+        [scope, key],
+    );
+
     return { status: 'replay', response: row.response_json };
+}
+
+/** replay_count per key, for the records the policy view is about to describe. */
+export async function findReplayCounts(
+    client: PoolClient,
+    scope: IdempotencyScope,
+    keys: readonly string[],
+): Promise<Map<string, number>> {
+    if (keys.length === 0) return new Map();
+
+    const { rows } = await client.query(
+        `SELECT idempotency_key, replay_count FROM idempotency_keys
+         WHERE scope = $1 AND idempotency_key = ANY($2::text[])`,
+        [scope, keys],
+    );
+
+    return new Map(rows.map((row) => [row.idempotency_key as string, row.replay_count as number]));
 }
 
 /**
