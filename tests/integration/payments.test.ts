@@ -75,8 +75,8 @@ describe('payment ingestion', () => {
         expect(first.body.idempotency_result).toBe('applied');
         expect(second.body.idempotency_result).toBe('duplicate_ignored');
 
-        const { idempotency_result: _a, ...firstFacts } = first.body;
-        const { idempotency_result: _b, ...secondFacts } = second.body;
+        const firstFacts = { ...first.body, idempotency_result: undefined };
+        const secondFacts = { ...second.body, idempotency_result: undefined };
         expect(JSON.stringify(secondFacts)).toBe(JSON.stringify(firstFacts));
 
         const after = await counts(client);

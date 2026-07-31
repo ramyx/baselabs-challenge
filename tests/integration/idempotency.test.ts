@@ -77,8 +77,8 @@ describe('duplicate endorsement delivery', () => {
         const first = await postEndorsementRequest('POL-1001', ENDORSEMENT, 'END-2001');
         const second = await postEndorsementRequest('POL-1001', ENDORSEMENT, 'END-2001');
 
-        const { idempotency_result: _applied, ...firstFacts } = first.body;
-        const { idempotency_result: _duplicate, ...secondFacts } = second.body;
+        const firstFacts = { ...first.body, idempotency_result: undefined };
+        const secondFacts = { ...second.body, idempotency_result: undefined };
 
         // Byte-identical, not merely deep-equal: the snapshot round-trips through
         // JSONB, which reorders keys, so both paths sort them before returning.
